@@ -2,13 +2,90 @@
 # SPDX-FileCopyrightText: (C) 2025 Tenstorrent AI ULC
 # SPDX-License-Identifier: Apache-2.0
 
-#if __name__ == '__main__':
-    #convert_units testcase
-    #from itertools import product
-    #V0 = ['T', 'G', 'M', 'K', ' ']
-    #V1 = ['HZ', 'B', 'FLOPS', 'OPS']
-    #V2 = [(f1 + t, f2 + t) for f1,f2 in product(V0, V0) for t in V1]
-    #for (_f, _t) in V2:
-    #    v = 1
-    #    cv = convert_units(v, _f, _t)
-    #    print(f"{v:.2f} {_f:6s} --> {cv:.4e} {_t:6s}")
+from enum import Enum, auto
+from functools import lru_cache
+
+class ACT(Enum):
+    '''Architecture Component Type
+    '''
+    MEMORY  = auto()
+    NOC     = auto()
+    COMPUTE = auto()
+
+    @classmethod
+    def enumvalue(cls, s:str):
+        return ACT[s.upper()]
+
+    @property
+    @lru_cache(3)
+    def cname(self)->str:
+        return self.name.lower()
+
+class Component:
+    '''Base class for Architecture Components
+    '''
+    def __init__(self, name: str, atype: ACT, **kwargs):
+        self.name             = name
+        self.type             = atype
+        return
+
+    def __str__(self):
+        return f"{self.name} type={self.type}"
+
+
+class MEMORY(Component):
+    def __init__(self, name, **kwargs):
+        super().__init__(name, ACT.MEMORY, **kwargs)
+        self.size = kwargs.get('size')
+        return
+
+    def __str__(self):
+        return f"MEMORY " + super().__str__() + f" size={self.size:,d}B"
+
+
+class NOC(Component):
+    def __init__(self, name, **kwargs):
+        super().__init__(name, ACT.NOC, **kwargs)
+        self.nrows, self.ncols = kwargs.get('grid')
+        return
+
+    def __str__(self):
+        return f"NOC " + super().__str__() + f" nrows={self.nrows}, ncols={self.ncols}"
+
+
+class PE(Component):
+    def __init__(self, name, **kwargs):
+        super().__init__(name, ACT.COMPUTE, **kwargs)
+        return
+
+    def __str__(self):
+        return f"PE " + super().__str__()
+
+class TTDevice:
+    def __init__(self, name, **kwargs):
+        self.name     = name
+        self.mem_size = kwargs.get('mem_size', 2**30)
+        self.noc_grid = kwargs.get('noc_grid', (4,8))
+        self.l1_size  = kwargs.get('l1_size',  2**22)
+        self.reg_size = kwargs.get('reg_size', 2**10)
+
+        #components
+        self.mem    = MEMORY(name + '.mem', size=self.mem_size)
+        self.l1     = MEMORY(name + '.l1', size=self.l1_size)
+        self.reg    = MEMORY(name + '.reg', size=self.reg_size)
+        self.noc    = NOC(name + '.noc', grid=self.noc_grid)
+        self.pe     = PE(name + '.pe')
+        self.arch   = [self.mem, self.noc, self.l1, self.reg, self.pe]
+        self.levels = len(self.arch)
+        return
+
+    def __str__(self):
+        return "\n".join(f"{a}" for a in self.arch)
+
+    def __getitem__(self, i):
+        return self.arch[i]
+
+
+if __name__ == '__main__':
+    wh = TTDevice('wh')
+    print(wh)
