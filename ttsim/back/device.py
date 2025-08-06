@@ -5,6 +5,8 @@
 from enum import Enum, auto
 from functools import lru_cache
 
+from typing import Tuple
+
 class ACT(Enum):
     '''Architecture Component Type
     '''
@@ -46,7 +48,7 @@ class MEMORY(Component):
 class NOC(Component):
     def __init__(self, name, **kwargs):
         super().__init__(name, ACT.NOC, **kwargs)
-        self.nrows, self.ncols = kwargs.get('grid')
+        self.nrows, self.ncols = kwargs.get('grid') #type: ignore
         return
 
     def __str__(self):
